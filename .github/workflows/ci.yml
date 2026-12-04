@@ -1,0 +1,21 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      kafka:
+        image: apache/kafka:4.1.0
+        ports: ["9092:9092"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: 8.0.x}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install kafka-python
+      - run: dotnet test -c Release
+      - run: dotnet build -c Release
+      - run: python tools/synthetic.py 20 clean.jsonl
+      - run: timeout 60 bash -c 'until (echo > /dev/tcp/127.0.0.1/9092) 2>/dev/null; do sleep 2; done'
+      - run: bash tools/e2e.sh clean.jsonl ci
